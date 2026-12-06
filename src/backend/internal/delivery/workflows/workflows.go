@@ -22,6 +22,10 @@ const (
 	parallelism      = 8 // concurrent activities per step: do not hammer Moodle
 )
 
+// ExtractParallelism is how many works a sync reads at once (EXTRACT_PARALLELISM of worker-core); a sync records the
+// value it started with.
+var ExtractParallelism = parallelism
+
 // SyncInput is what syncing.Start hands over; only moodle-* activities open its session.
 type SyncInput = syncing.Job
 
@@ -69,24 +73,37 @@ func SyncCourse(ctx workflow.Context, in SyncInput) error {
 		return err
 	}
 
-	stage := func(name string, ids []int64, fn func(int64) workflow.Future) error {
+	// Since version 1 a step keeps its window of activities busy, and works are read ExtractParallelism at once; a sync
+	// started before replays its batches of parallelism.
+	sliding, extract := workflow.GetVersion(ctx, "sliding-window", workflow.DefaultVersion, 1) == 1, parallelism
+	if sliding {
+		if err := workflow.SideEffect(ctx, func(workflow.Context) any { return ExtractParallelism }).Get(&extract); err != nil {
+			return err
+		}
+	}
+
+	stage := func(name string, ids []int64, window int, fn func(int64) workflow.Future) error {
 		prog = SyncProgress{Stage: name, Total: len(ids)}
-		return forAll(ctx, ids, &prog.Done, fn)
+		if !sliding {
+			return forBatches(ctx, ids, &prog.Done, fn)
+		}
+
+		return forAll(ctx, ids, window, &prog.Done, fn)
 	}
 	var res FetchResult
 	err := workflow.ExecuteActivity(read, a.FetchCourse, in).Get(ctx, &res)
 	if err == nil {
-		err = stage("DownloadFiles", res.Download, func(id int64) workflow.Future {
+		err = stage("DownloadFiles", res.Download, parallelism, func(id int64) workflow.Future {
 			return workflow.ExecuteActivity(read, a.DownloadFiles, SubmissionInput{id, in.Session})
 		})
 	}
 
 	if err == nil {
-		err = stage("ProcessSubmission", res.Process, func(id int64) workflow.Future { return workflow.ExecuteActivity(core, a.ProcessSubmission, id) })
+		err = stage("ProcessSubmission", res.Process, extract, func(id int64) workflow.Future { return workflow.ExecuteActivity(core, a.ProcessSubmission, id) })
 	}
 
 	if err == nil {
-		err = stage("CheckAssignment", res.Assignments, func(id int64) workflow.Future { return workflow.ExecuteActivity(core, a.CheckAssignment, id) })
+		err = stage("CheckAssignment", res.Assignments, parallelism, func(id int64) workflow.Future { return workflow.ExecuteActivity(core, a.CheckAssignment, id) })
 	}
 
 	if err == nil {
@@ -122,9 +139,34 @@ func PublishGrades(ctx workflow.Context, in PublishInput) error {
 	return nil
 }
 
-// forAll runs fn for every id with bounded parallelism and returns the first error.
-// forAll runs fn for every id, parallelism at a time, counting finished items in done.
-func forAll(ctx workflow.Context, ids []int64, done *int, fn func(int64) workflow.Future) error {
+// forAll runs fn for every id, at most window at a time, the next one as soon as one ends, counting finished items in
+// done, and returns the first error.
+func forAll(ctx workflow.Context, ids []int64, window int, done *int, fn func(int64) workflow.Future) error {
+	var first error
+	running, sel := 0, workflow.NewSelector(ctx)
+	for next := 0; next < len(ids) || running > 0; {
+		for ; running < max(window, 1) && next < len(ids); next++ {
+			running++
+			sel.AddFuture(fn(ids[next]), func(f workflow.Future) {
+				running--
+				if err := f.Get(ctx, nil); err != nil && first == nil {
+					first = err
+				} else if err == nil {
+					*done++
+				}
+			})
+		}
+		if sel.Select(ctx); first != nil {
+			return first
+		}
+	}
+
+	return nil
+}
+
+// forBatches is how a sync started before the sliding window runs a step: parallelism at a time, waiting for the whole
+// batch. It stays for those syncs to replay.
+func forBatches(ctx workflow.Context, ids []int64, done *int, fn func(int64) workflow.Future) error {
 	for start := 0; start < len(ids); start += parallelism {
 		var futures []workflow.Future
 		for _, id := range ids[start:min(start+parallelism, len(ids))] {

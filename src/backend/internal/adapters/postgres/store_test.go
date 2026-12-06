@@ -252,6 +252,19 @@ func TestEveryQueryRuns(t *testing.T) {
 		t.Fatalf("students: %+v", students)
 	}
 
+	if !slices.Equal(rows[0].Flags, []string{"no-code"}) {
+		t.Fatalf("a work without code is marked where the course needs code: %v", rows[0].Flags)
+	}
+
+	c.RequireCode = false
+	must("SaveCourseSettings", s.SaveCourseSettings(ctx, courseID, user, c))
+	if rows, err := s.Submissions(ctx, assignID); err != nil || len(rows[0].Flags) != 0 {
+		t.Fatalf("a course that needs no code does not mark a work without it: %v %v", rows[0].Flags, err)
+	}
+
+	c.RequireCode = true
+	must("SaveCourseSettings", s.SaveCourseSettings(ctx, courseID, user, c))
+
 	if err := s.UpdateDraft(ctx, sub, user, &five, "c", 999); !errors.Is(err, app.ErrConflict) {
 		t.Fatalf("a stale version must be app.ErrConflict: %v", err)
 	}

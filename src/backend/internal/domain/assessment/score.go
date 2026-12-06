@@ -28,13 +28,13 @@ func judge(criteria []Criterion, items []Verdict, in Work, partial float64) ([]C
 		}
 	}
 
-	report := loose(in.Report)
+	report := newLoose(in.Report)
 	var notes strings.Builder
 	for _, p := range in.Pages { // the text seen on a picture; the model's description of it proves nothing
 		notes.WriteString(p.Transcript + "\n")
 	}
 
-	shots := loose(notes.String())
+	shots := newLoose(notes.String())
 	out := []CriterionResult{}
 	var total float64
 	var attention []string
@@ -44,8 +44,7 @@ func judge(criteria []Criterion, items []Verdict, in Work, partial float64) ([]C
 			r := items[i]
 			res.Status, res.Note = r.Status, clip(strings.TrimSpace(r.Note), 400)
 			for _, e := range r.Evidence {
-				e.Verified, e.Line, e.File = verify(e, c.Where, in, report, shots)
-				res.Evidence = append(res.Evidence, e)
+				res.Evidence = append(res.Evidence, verify(e, c.Where, in, report, shots))
 			}
 		} else {
 			res.Note = "The model did not answer for this criterion."

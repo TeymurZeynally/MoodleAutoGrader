@@ -13,6 +13,9 @@ import (
 	"moodle-autograder/internal/domain/work"
 )
 
+// Checked is an assignment the AI check is busy with, and its course.
+type Checked struct{ AssignmentID, CourseID int64 }
+
 // Store keeps checklists, results, runs and prompt edits.
 type Store interface {
 	LatestChecklist(ctx context.Context, assignmentID int64) (assessment.Checklist, bool, error)
@@ -53,6 +56,9 @@ type Store interface {
 	ClearActivity(ctx context.Context) error
 	CurrentActivity(ctx context.Context) (*Activity, error)
 	QueuedAssessments(ctx context.Context) (int, error)
+	// CheckedAssignments lists the assignments the AI check is busy with: works waiting or in progress, or the model at
+	// work on them.
+	CheckedAssignments(ctx context.Context) ([]Checked, error)
 	Assessment(ctx context.Context, submissionID int64) (View, bool, error)
 	Runs(ctx context.Context, submissionID int64) ([]Run, error)
 	Audit(ctx context.Context, userID int64, action, entity string, entityID int64, payload any) error

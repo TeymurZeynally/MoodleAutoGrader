@@ -25,9 +25,9 @@ Grading a hundred lab works means opening a hundred archives, reading a hundred 
 
 - **Plagiarism across the whole course.** Every work is compared with every other: code by [Dolos](https://dolos.ugent.be) (renaming variables does not hide a copy), reports by their text, identical files by checksum. Code that most works share, such as starter code, is not counted. A side-by-side view highlights what matches.
 - **Every submission in the browser.** PDF, archives (zip, rar, 7z, an archive inside an archive), source code with line numbers, images, Word documents (DOCX and DOC) as their pages. Nothing to download and unpack.
-- **An AI check against your checklist.** The model drafts a checklist from the assignment description, you edit and approve it. For each work the model marks every criterion and must quote the work as evidence; the code sums the points from these verdicts. Then the model suggests a comment for the student.
+- **An AI check against your checklist.** The model drafts a checklist from the assignment description, you edit and approve it. For each work the model marks every criterion and must quote the work as evidence; the code finds each quote in the work and sums the points from these verdicts. Then the model suggests a comment for the student.
 - **Works that try to talk to the grader are caught.** A request for full marks in the report, the code or on a screenshot is found, quoted and not graded: the work is marked for you. Text a person does not see (hidden, white on white, tiny, invisible characters) is left out of the AI check and flagged.
-- **A grade sheet that does the bookkeeping.** Points, comments, integrity, AI result, late penalty, the grade already in Moodle, earlier attempts with their comments. Filters for what is left to do; publish a selection to Moodle in one click. **Export** gives the sheet as an Excel workbook for the teacher of the course: the originality of each work, a column per criterion, the drafts and comments, the reasons of the AI check, and a link to each work in Moodle. The **Students** tab of a course lists its students; the page of a student is the same sheet with every assignment of theirs, one row each, and a student's name in the sheet of an assignment leads there.
+- **A grade sheet that does the bookkeeping.** Points, comments, integrity, AI result, late penalty, the grade already in Moodle, earlier attempts with their comments. Filters for what is left to do; publish a selection to Moodle in one click. **Export** gives the sheet as an Excel workbook for the teacher of the course, every submitted work or only the ticked ones: the originality of each work, a column per criterion, the drafts and comments, the reasons of the AI check, and a link to each work in Moodle. The **Students** tab of a course lists its students; the page of a student is the same sheet with every assignment of theirs, one row each, and a student's name in the sheet of an assignment leads there.
 - **Local and private.** Models run in [Ollama](https://ollama.com) on your machine, on the CPU or an NVIDIA GPU. No cloud service, no API key.
 - **For several teachers.** Everyone signs in with their own Moodle account and sees the courses where Moodle lets them grade.
 
@@ -152,6 +152,7 @@ Nothing has to be set. Optional settings go to `deploy/.env`: copy `.env.example
 | `COOKIE_SECURE` | `0` | `1` behind an HTTPS proxy. |
 | `COMPOSE_FILE` | | `docker-compose.yml:compose.gpu.yml` for a GPU. |
 | `LLM_PROVIDER` | `ollama` | `none` turns the AI check off. |
+| `EXTRACT_PARALLELISM` | `8` | How many works a sync reads at once, from 1 to 64. |
 | `OLLAMA_FLASH_ATTENTION`, `OLLAMA_KV_CACHE_TYPE` | | Ollama's own settings, to fit a larger context into video memory. |
 | `APP_UID`, `APP_GID` | `1000` | The user the application runs as and who owns `deploy/secrets`. |
 

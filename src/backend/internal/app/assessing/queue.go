@@ -219,6 +219,28 @@ func (s *Service) Stop(ctx context.Context, assignmentID int64) error {
 	return s.Store.ClearQueue(ctx, assignmentID)
 }
 
+// StopAll stops the check of every assignment the AI check is busy with in the courses may allows, as Stop does, and
+// returns how many it stopped.
+func (s *Service) StopAll(ctx context.Context, may func(courseID int64) bool) (int, error) {
+	busy, err := s.Store.CheckedAssignments(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	stopped := 0
+	for _, c := range busy {
+		if !may(c.CourseID) {
+			continue
+		}
+		if err := s.Stop(ctx, c.AssignmentID); err != nil {
+			return stopped, err
+		}
+		stopped++
+	}
+
+	return stopped, nil
+}
+
 // Status is what the model is doing now and how many works wait.
 type Status struct {
 	Enabled  bool      `json:"enabled"`

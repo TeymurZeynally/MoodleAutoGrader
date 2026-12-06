@@ -8,11 +8,17 @@
 // logging call) "matches" every similar method of the other work. Like Greedy String Tiling, fragments are kept one to
 // one, longest first, without overlaps on either side, and fragments shorter than minKgrams are dropped; similarity is
 // recomputed from what is kept, with the same denominator Dolos uses.
+//
+// Fragments pair every occurrence of a shared k-gram in one file with every occurrence in the other, so a line repeated
+// a thousand times in two files (XML of a diagram, rows of data) makes a million objects and the process runs out of
+// memory. A k-gram repeated more than maxRepeats times in one file is structure, not evidence: it is ignored like
+// template code, and left out of the denominator too.
 import http from "node:http";
 import { Dolos, File } from "/repo/lib/dist/index.js";
 
 const maxBody = 200 << 20;
 const minKgrams = 8; // ~30 tokens, 3-5 lines: shorter overlaps are common idioms, not copying
+const maxRepeats = 30;
 
 function tile(p, min = minKgrams) {
   const kept = [];
@@ -31,6 +37,7 @@ async function analyze(req) {
   const files = req.files.map((f, i) => new File(f.name, f.content, undefined, i));
   const dolos = new Dolos({ language: req.language, maxFingerprintPercentage: req.maxFingerprintPercentage ?? null });
   const report = await dolos.analyze(files);
+  report.index.addIgnoredHashes(report.sharedFingerprints().filter(f => !f.ignored && f.files().some(x => f.occurrencesOf(x).length > maxRepeats)).map(f => f.hash));
   return {
     warnings: report.warnings ?? [],
     pairs: report.allPairs().map(p => {

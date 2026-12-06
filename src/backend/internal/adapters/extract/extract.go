@@ -98,12 +98,19 @@ func Add(ctx context.Context, s *work.Snapshot, name string, data []byte, lim Li
 	}
 
 	r := reading{s, lim, prof, pdf}
-	switch kind {
-	case "zip", "rar", "7z":
+	switch {
+	case kind == "zip" && office(data):
+	case kind == "zip", kind == "rar", kind == "7z":
 		r.archive(ctx, name, data)
 	default:
 		r.file(ctx, name, kind, data)
 	}
+}
+
+// office reports a workbook or a presentation (Excel, PowerPoint, OpenDocument): a zip of XML parts that are not read.
+// Read as an archive, its parts would reach the similarity check as plain text: megabytes of XML nobody wrote by hand.
+func office(b []byte) bool {
+	return bytes.Contains(b, []byte("xl/workbook.xml")) || bytes.Contains(b, []byte("ppt/presentation.xml")) || bytes.Contains(b[:min(len(b), 128)], []byte("application/vnd.oasis.opendocument"))
 }
 
 // reading is one work being read.
@@ -163,8 +170,9 @@ func (r reading) file(ctx context.Context, name, kind string, data []byte) {
 // archive reads the files of an archive, unpacked in a child process (see Isolate).
 func (r reading) archive(ctx context.Context, name string, data []byte) {
 	res, err := unpack(ctx, job{Op: opAll, Name: name, Data: data, Skip: r.prof.ignoredDirs(), Limits: r.lim}, func(f unpacked) {
-		switch kind := sniff(f.Body); kind {
-		case "zip", "rar", "7z":
+		switch kind := sniff(f.Body); {
+		case kind == "zip" && office(f.Body):
+		case kind == "zip", kind == "rar", kind == "7z":
 			r.s.Flag(work.FlagNestedArchive) // not unpacked: limits nesting bombs
 		default:
 			r.file(ctx, f.Path, kind, f.Body)

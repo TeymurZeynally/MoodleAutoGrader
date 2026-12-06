@@ -130,3 +130,17 @@ func TestARARArchiveIsRead(t *testing.T) {
 		t.Fatalf("%q %v", body, err)
 	}
 }
+
+// A workbook or a presentation is a zip of XML parts: alone or inside an archive, none of them is kept as text, and it is
+// not a nested archive.
+func TestWorkbooksAndPresentationsAreNotReadAsArchives(t *testing.T) {
+	book := zipOf(t, map[string]string{"[Content_Types].xml": "<Types/>", "xl/workbook.xml": "<workbook/>", "xl/styles.xml": "<styleSheet/>"})
+	slides := zipOf(t, map[string]string{"[Content_Types].xml": "<Types/>", "ppt/presentation.xml": "<presentation/>", "ppt/theme/theme1.xml": "<theme/>"})
+	var s work.Snapshot
+	Add(context.Background(), &s, "data.xlsx", book, DefaultLimits, DefaultProfile, noPDF)
+	Add(context.Background(), &s, "talk.pptx", slides, DefaultLimits, DefaultProfile, noPDF)
+	Add(context.Background(), &s, "lab.zip", zipOf(t, map[string]string{"data.xlsx": string(book), "notes.txt": "my notes", "main.py": "print(1)"}), DefaultLimits, DefaultProfile, noPDF)
+	if len(s.Text) != 1 || s.Text[0].Path != "notes.txt" || len(s.Code) != 1 || slices.Contains(s.Flags, work.FlagNestedArchive) {
+		t.Fatalf("only the notes and the code are read: %+v %+v %v", s.Text, s.Code, s.Flags)
+	}
+}

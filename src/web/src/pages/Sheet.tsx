@@ -33,7 +33,7 @@ const informational = ['nested-archive']
 export const submitted = (s: Submission) => s.moodle_status === 'submitted'
 export const attention = (s: Submission) => submitted(s) && (s.integrity !== 'ok' || s.flags.length > 0)
 export const ready = (s: Submission) => submitted(s) && s.points !== null && s.state !== 'published' && s.state !== 'approved'
-export const clean = (s: Submission, requireCode = true) => submitted(s) && s.integrity === 'ok' && !s.flags.some(f => blocking.includes(f) || (requireCode && f === 'no-code')) && (!s.ai || s.ai.status === 'done')
+export const clean = (s: Submission) => submitted(s) && s.integrity === 'ok' && !s.flags.some(f => blocking.includes(f) || f === 'no-code') && (!s.ai || s.ai.status === 'done') // no-code comes only where the course needs code
 // Nothing asks the teacher to look: no strong similarity, no flag, the AI check finished without remarks. A draft the
 // teacher saved counts as looked at.
 export const unremarkable = (s: Submission) => s.source === 'teacher' || (s.integrity !== 'high' && !s.flags.some(f => !informational.includes(f)) && (!s.ai || s.ai.status === 'done'))
@@ -90,7 +90,7 @@ export function useSheet({ load, settings, name, pointsTitle, perRowMax = false 
         </Flex>
         <Flex gap={4} wrap>{s.files.map(f => <Tag key={f} className="wrap-tag" style={{ cursor: 'pointer' }} title={f} onClick={() => setViewing(s)} icon={f.endsWith('.pdf') ? <FilePdfOutlined /> : /\.(zip|rar|7z|tar|gz)$/i.test(f) ? <FileZipOutlined /> : <FileOutlined />}>{f}</Tag>)}</Flex>
         {s.files.length > 0 && <Button size="small" icon={<FolderOpenOutlined />} onClick={() => setViewing(s)} style={{ width: 'fit-content' }}>View files</Button>}
-        <Flex gap={4} wrap>{s.flags.filter(f => f !== 'no-code' || (settings?.require_code ?? true)).map(f => <Tooltip key={f} title={flagText[f]?.hint}><Tag color={flagText[f]?.color ?? 'orange'}>{flagText[f]?.label ?? f}</Tag></Tooltip>)}</Flex>
+        <Flex gap={4} wrap>{s.flags.map(f => <Tooltip key={f} title={flagText[f]?.hint}><Tag color={flagText[f]?.color ?? 'orange'}>{flagText[f]?.label ?? f}</Tag></Tooltip>)}</Flex>
       </Flex>,
     },
     {
@@ -98,11 +98,13 @@ export function useSheet({ load, settings, name, pointsTitle, perRowMax = false 
         <Tag color={s.integrity === 'high' ? 'red' : s.integrity === 'medium' ? 'gold' : 'green'}>
           {s.integrity === 'high' ? (s.matches?.some(m => m.severity === 'high') ? 'Copy' : 'Check manually') : s.integrity === 'medium' ? 'Similar' : 'Original'}
         </Tag>
-        {s.matches?.map((m, i) => (
-          <Button key={i} type="link" size="small" style={{ padding: 0, height: 'auto', textAlign: 'left', whiteSpace: 'normal' }} onClick={() => setCompare({ s, m })}>
-            {m.short_name || m.student}{m.groups.length ? ` (${m.groups.join(', ')})` : ''}: code {pct(m.code_similarity)}%, report {pct(m.report_similarity)}%{m.identical_files ? `, ${m.identical_files} identical files` : ''}
-          </Button>
-        ))}
+        {!!s.matches?.length && <Flex vertical gap={4} align="start" style={{ maxHeight: 180, overflowY: 'auto', width: '100%' }}>{/* a course of copies lists every work: the row stays short */}
+          {s.matches.map((m, i) => (
+            <Button key={i} type="link" size="small" style={{ padding: 0, height: 'auto', textAlign: 'left', whiteSpace: 'normal' }} onClick={() => setCompare({ s, m })}>
+              {m.short_name || m.student}{m.groups.length ? ` (${m.groups.join(', ')})` : ''}: code {pct(m.code_similarity)}%, report {pct(m.report_similarity)}%{m.identical_files ? `, ${m.identical_files} identical files` : ''}
+            </Button>
+          ))}
+        </Flex>}
       </Flex>,
     },
     {

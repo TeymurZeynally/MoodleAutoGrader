@@ -26,7 +26,7 @@ export interface Submission {
 export interface AISummary { status: 'queued' | 'running' | 'done' | 'needs_attention' | 'failed'; points: number | null; met: number; total: number; extra: boolean; score: number | null; late: number }
 export type Place = 'report' | 'screenshots' | 'code' | 'archive'
 export interface Criterion { id: string; text: string; where: Place; points: number }
-export interface Evidence { source: 'code' | 'report' | 'screenshot'; file?: string; quote: string; line?: number; verified: boolean }
+export interface Evidence { source: 'code' | 'report' | 'screenshot'; file?: string; quote: string; line?: number; verified: boolean; found?: string; approximate?: boolean } // found: the text of the work the quote matched
 export type CriterionResult = Criterion & { status: 'met' | 'partial' | 'not_met' | 'unverified'; no_quote?: boolean; awarded: number; note: string; evidence: Evidence[] | null }
 export interface AIResult {
   criteria: CriterionResult[] | null; extras: CriterionResult[] | null; pages: { source: string; transcript: string; description: string }[] | null
@@ -119,6 +119,7 @@ export const api = {
   promptPreview: (assignmentId: number) => call<PreviewStep[]>('GET', `/api/assignments/${assignmentId}/prompt-preview`),
   prompts: (courseId: number) => call<PromptStep[]>('GET', `/api/courses/${courseId}/prompts`),
   aiStatus: () => call<AIStatus>('GET', '/api/ai/status'),
+  stopAllAssess: () => call<{ stopped: number }>('POST', '/api/ai/stop'),
   models: () => call<string[]>('GET', '/api/models'),
   savePrompt: (courseId: number, key: string, body: string) => call<void>('PUT', `/api/courses/${courseId}/prompts/${key}`, { body }),
   publish: (ids: number[]) => call<{ approvals: number[] }>('POST', '/api/publish', { submission_ids: ids }),

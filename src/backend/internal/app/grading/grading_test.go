@@ -133,7 +133,7 @@ func TestTheExportHoldsTheSubmittedWorksWithTheirAICheckAndLink(t *testing.T) {
 		{ID: 9, Student: "Not analyzed", MoodleStatus: "submitted"},
 	}, results: map[int64]assessment.Result{8: {Score: 5}}}
 	s := &Service{Store: st, MoodleURL: "https://moodle.example"}
-	e, err := s.Export(context.Background(), 4)
+	e, err := s.Export(context.Background(), 4, nil)
 	if err != nil || len(e.Works) != 2 || len(e.Criteria) != 1 {
 		t.Fatalf("only submitted works: %+v %v", e, err)
 	}
@@ -144,5 +144,9 @@ func TestTheExportHoldsTheSubmittedWorksWithTheirAICheckAndLink(t *testing.T) {
 
 	if e.Works[1].AI != nil {
 		t.Fatalf("a work not analyzed has no AI check: %+v", e.Works[1])
+	}
+
+	if e, err := s.Export(context.Background(), 4, []int64{9, 7}); err != nil || len(e.Works) != 1 || e.Works[0].ID != 9 {
+		t.Fatalf("only the chosen submitted works: %+v %v", e.Works, err)
 	}
 }

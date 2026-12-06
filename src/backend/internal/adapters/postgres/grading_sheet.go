@@ -4,9 +4,14 @@ import (
 	"context"
 
 	"moodle-autograder/internal/app/grading"
+	"moodle-autograder/internal/domain/work"
 
 	"github.com/jackc/pgx/v5"
 )
+
+// flagsSQL are the flags of a work (f) as its course (cs) counts them: in a course that needs no code, a work without
+// code is nothing to look at.
+const flagsSQL = `case when coalesce(cs.require_code, true) then coalesce(f.flags, '{}') else array_remove(coalesce(f.flags, '{}'), '` + work.FlagNoCode + `') end`
 
 // The grade sheet, of an assignment or of a student, reads every schema: students and submissions (moodle), fingerprints and matches
 // (integrity), the AI check (ai) and drafts (grading).
@@ -29,7 +34,7 @@ func (s *Store) sheet(ctx context.Context, assignmentID, courseID, studentID int
 	rows, err := s.db.Query(ctx, `select coalesce(s.id, 0), st.id, st.moodle_user_id, st.full_name, moodle.short_name(st.last_name, st.first_name, st.full_name),
 		st.enrolled, mg.grade::float8, mg.graded_at, st.groups, coalesce(s.moodle_status, 'none'), s.submitted_at,
 		coalesce((select array_agg(file_name order by id) from moodle.submission_files where submission_id = s.id), '{}'),
-		coalesce(f.flags, '{}'), coalesce(d.integrity, 'ok'), d.points::float8, coalesce(d.comment, ''), coalesce(d.source, 'auto'), coalesce(d.version, 0),
+		`+flagsSQL+`, coalesce(d.integrity, 'ok'), d.points::float8, coalesce(d.comment, ''), coalesce(d.source, 'auto'), coalesce(d.version, 0),
 		coalesce(d.state, 'draft'), d.publish_error,
 		ass.status, ass.points::float8,
 		case when jsonb_typeof(ass.result->'criteria') = 'array' then (select count(*) from jsonb_array_elements(ass.result->'criteria') e where e->>'status' = 'met') else 0 end,
@@ -50,6 +55,7 @@ func (s *Store) sheet(ctx context.Context, assignmentID, courseID, studentID int
 		a.id, a.name, a.due_at, a.max_grade::float8, a.cmid, exists(select 1 from ai.checklists c where c.assignment_id = a.id),
 		coalesce((select x.ai_check from settings.assignment_settings x where x.assignment_id = a.id), true)
 		from moodle.assignments a join moodle.students st on st.course_id = a.course_id
+		left join settings.course_settings cs on cs.course_id = a.course_id
 		left join lateral (select x.* from moodle.submissions x where x.assignment_id = a.id and x.student_id = st.id
 			order by x.moodle_status = 'submitted' desc, x.attempt desc limit 1) s on true
 		left join lateral (select x.attempt, x.moodle_status from moodle.submissions x where x.assignment_id = a.id and x.student_id = st.id and x.attempt > s.attempt

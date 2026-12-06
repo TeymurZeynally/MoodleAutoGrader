@@ -49,11 +49,17 @@ func Language(p string) string {
 	return PlainText
 }
 
-// Comparable lists a work's files the similarity check compares: code and other text files, without generated code.
+// maxPlainBytes is the largest file compared as plain text. Plain text is compared character by character, and a larger
+// file is data a program wrote (exported metrics, logs, diagrams): one in each work takes the comparison of the
+// assignment past the memory of Dolos.
+const maxPlainBytes = 64 << 10
+
+// Comparable lists a work's files the similarity check compares: code and other text files, without generated code and
+// without plain text larger than maxPlainBytes.
 func Comparable(s work.Snapshot) []work.CodeFile {
 	var out []work.CodeFile
 	for _, f := range append(append([]work.CodeFile(nil), s.Code...), s.Text...) {
-		if !Generated(f.Path) {
+		if !Generated(f.Path) && (len(f.Text) <= maxPlainBytes || Language(f.Path) != PlainText) {
 			out = append(out, f)
 		}
 	}

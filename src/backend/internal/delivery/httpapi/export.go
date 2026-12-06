@@ -13,14 +13,28 @@ import (
 )
 
 // exportSheet sends the sheet of an assignment as an Excel workbook, for a teacher to read and annotate away from the
-// application.
+// application: the works of ?ids=1,2,3, or every submitted work.
 func (s *Server) exportSheet(w http.ResponseWriter, r *http.Request, a authed) {
 	id, ok := s.assignment(w, r, a)
 	if !ok {
 		return
 	}
 
-	e, err := s.Grading.Export(r.Context(), id)
+	var only []int64
+	for f := range strings.SplitSeq(r.URL.Query().Get("ids"), ",") {
+		if f == "" {
+			continue
+		}
+
+		n, err := strconv.ParseInt(f, 10, 64)
+		if err != nil {
+			httpError(w, http.StatusBadRequest, "ids must be submission ids separated by commas")
+			return
+		}
+		only = append(only, n)
+	}
+
+	e, err := s.Grading.Export(r.Context(), id, only)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -208,9 +222,12 @@ func status(r grading.Row) string {
 	}
 }
 
-// proof is the first quote of the work that was found in it.
+// proof is the first quote that was found in the work, as the work has it.
 func proof(c assessment.CriterionResult) string {
 	for _, e := range c.Evidence {
+		if e.Verified && e.Found != "" {
+			return e.Found
+		}
 		if e.Verified && e.Quote != "" {
 			return e.Quote
 		}

@@ -73,6 +73,19 @@ func TestBundlesMapRowsBackToFiles(t *testing.T) {
 	}
 }
 
+func TestLargePlainTextIsNotCompared(t *testing.T) {
+	big := strings.Repeat("x", maxPlainBytes+1)
+	s := work.Snapshot{Code: []work.CodeFile{{Path: "Big.cs", Text: big}, {Path: "big.proto", Text: big}}, Text: []work.CodeFile{{Path: "metrics.json", Text: big}, {Path: "appsettings.json", Text: "{}"}}}
+	var paths []string
+	for _, f := range Comparable(s) {
+		paths = append(paths, f.Path)
+	}
+
+	if strings.Join(paths, " ") != "Big.cs appsettings.json" {
+		t.Fatalf("compared: %v", paths)
+	}
+}
+
 func TestPlainTextCountsByItsShare(t *testing.T) {
 	a := Bundles(work.Snapshot{Code: []work.CodeFile{{Path: "A.cs", Text: "1\n2\n3\n4\n5\n6\n7\n8\n9\n"}}, Text: []work.CodeFile{{Path: "compose.yml", Text: "x\n"}}})
 	b := Bundles(work.Snapshot{Code: []work.CodeFile{{Path: "B.cs", Text: "1\n2\n3\n4\n5\n6\n7\n8\n9\n"}}, Text: []work.CodeFile{{Path: "compose.yml", Text: "x\n"}}})

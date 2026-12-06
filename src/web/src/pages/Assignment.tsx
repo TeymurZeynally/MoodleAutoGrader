@@ -65,7 +65,7 @@ export function AssignmentPage({ id }: { id: number }) {
   }
 
   const publishable = selected.filter(sid => all?.some(s => s.id === sid && ready(s)))
-  const toFill = scope.filter(s => clean(s, settings?.require_code ?? true) && s.points === null && s.state === 'draft' && !dirty(s))
+  const toFill = scope.filter(s => clean(s) && s.points === null && s.state === 'draft' && !dirty(s))
   const extrasOn = settings?.extras_enabled ?? false
   const fillMax = async () => {
     if (max === null) return
@@ -120,7 +120,9 @@ export function AssignmentPage({ id }: { id: number }) {
           <Input.Search placeholder="Find a student" allowClear value={query} onChange={e => setQuery(e.target.value)} style={{ width: 220 }} />
           <span style={{ flex: 1 }} />
           <Space>
-            <Tooltip title="The submitted works as an Excel file for the teacher of the course: originality, a column per criterion, the drafts and comments, the reasons of the AI check, a link to each work in Moodle"><Button icon={<FileExcelOutlined />} href={`/api/assignments/${id}/export`} download>Export</Button></Tooltip>
+            <Tooltip title={`${selected.length ? 'The chosen works' : 'The submitted works'} as an Excel file for the teacher of the course: originality, a column per criterion, the drafts and comments, the reasons of the AI check, a link to each work in Moodle`}>
+              <Button icon={<FileExcelOutlined />} href={`/api/assignments/${id}/export${selected.length ? `?ids=${selected.join(',')}` : ''}`} download>{selected.length ? `Export selected (${selected.length})` : 'Export'}</Button>
+            </Tooltip>
             {max !== null && settings?.download_files !== false && <Popconfirm title={`Set ${max} points for ${toFill.length} works?`} description="Only works that are original, have code and no flags, and have no points yet (no AI check result)." onConfirm={fillMax} disabled={!toFill.length}>
               <Tooltip title="Without the AI review nobody checked these works against the assignment: this gives them full points as drafts for you to review">
                 <Button icon={<ThunderboltOutlined />} disabled={!toFill.length} loading={busy}>Full points for clean works ({toFill.length})</Button>

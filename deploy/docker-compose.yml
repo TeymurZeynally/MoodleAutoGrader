@@ -179,6 +179,7 @@ services:
       OLLAMA_URL: http://ollama:11434
       TOOLS_URL: http://tools:8080
       SEED_DIR: /seed  # models.json, Ollama's options per model
+      EXTRACT_PARALLELISM: ${EXTRACT_PARALLELISM:-8}  # works a sync reads at once
     volumes: ["./secrets/worker-core:/run/secrets:ro", "./seed:/seed:ro"]
     networks: [data, tools, compare, llm]
     depends_on: { app: { condition: service_started }, migrate: { condition: service_completed_successfully }, seaweedfs: { condition: service_started }, temporal: { condition: service_started }, dolos: { condition: service_started }, ollama: { condition: service_started }, tools: { condition: service_started } }

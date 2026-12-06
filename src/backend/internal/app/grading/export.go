@@ -2,6 +2,7 @@ package grading
 
 import (
 	"context"
+	"slices"
 
 	"moodle-autograder/internal/domain/assessment"
 )
@@ -20,8 +21,9 @@ type ExportWork struct {
 	AI *assessment.Result
 }
 
-// Export gathers the submitted works of an assignment, in the order of its sheet.
-func (s *Service) Export(ctx context.Context, assignmentID int64) (Export, error) {
+// Export gathers the submitted works of an assignment, in the order of its sheet: those of only, or every one when only
+// is empty.
+func (s *Service) Export(ctx context.Context, assignmentID int64, only []int64) (Export, error) {
 	head, err := s.Store.Assignment(ctx, assignmentID)
 	if err != nil {
 		return Export{}, err
@@ -49,7 +51,7 @@ func (s *Service) Export(ctx context.Context, assignmentID int64) (Export, error
 	}
 
 	for _, r := range rows {
-		if r.ID == 0 || r.MoodleStatus != "submitted" {
+		if r.ID == 0 || r.MoodleStatus != "submitted" || len(only) > 0 && !slices.Contains(only, r.ID) {
 			continue
 		}
 		w := ExportWork{Row: r}

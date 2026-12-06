@@ -113,10 +113,22 @@ func (s *Store) QueuedAssessments(ctx context.Context) (int, error) {
 	return n, wrap("queued assessments", err)
 }
 
+func (s *Store) CheckedAssignments(ctx context.Context) ([]assessing.Checked, error) {
+	rows, err := s.db.Query(ctx, `select a.id, a.course_id from moodle.assignments a
+		where a.id in (select s.assignment_id from ai.assessments r join moodle.submissions s on s.id = r.submission_id where r.status in ('queued', 'running'))
+		or a.id in (select assignment_id from ai.ai_activity)`)
+	if err != nil {
+		return nil, wrap("checked assignments", err)
+	}
+
+	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[assessing.Checked])
+	return out, wrap("checked assignments", err)
+}
+
 // ClearQueue takes the works of an assignment off the AI check queue: works never analyzed are removed, the others get
 // back the status of their last result.
 func (s *Store) ClearQueue(ctx context.Context, assignmentID int64) error {
-	where := `submission_id in (select id from moodle.submissions where assignment_id = $1) and status in ('queued', 'running')`
+	const where = `submission_id in (select id from moodle.submissions where assignment_id = $1) and status in ('queued', 'running')`
 	if _, err := s.db.Exec(ctx, `delete from ai.assessments where result is null and `+where, assignmentID); err != nil {
 		return wrap("clear queue", err)
 	}

@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"moodle-autograder/internal/domain/work"
 )
 
 func TestNormalizeRubricSumsToMax(t *testing.T) {
@@ -74,6 +76,67 @@ func TestAScreenshotCriterionNeedsWhatWasReadOffTheScreenshot(t *testing.T) {
 	shot := []Verdict{{ID: "c1", Status: "met", Evidence: []Evidence{{Source: "screenshot", Quote: "localhost:5001 greet.Greeter/SayHello"}}}}
 	if res, _, _ := Score(crit, shot, in, 1, 0.5); res[0].NoQuote {
 		t.Fatalf("text read off the screenshot proves it: %+v", res[0])
+	}
+}
+
+func TestQuotesAreFoundAsTheModelCopiesThem(t *testing.T) {
+	report := "1. Цель работы.\nИзучить процессы жизненного цикла системы по стандарту ISO/IEC 15288 и построить их модель.\n" +
+		"2. Ход работы.\nПостроена диаграмма деятельности с дорожками для заказчика, инженера и испытателя.\n" +
+		"3. Выводы.\nВ результате работы получена модель процессов, согласованная со стейкхолдерами проекта."
+	in := Work{Report: report}
+	crit := []Criterion{{ID: "c1", Text: "The process is modelled", Where: "report", Points: 1}}
+	for _, tc := range []struct {
+		name, quote, found string
+		ok, approximate    bool
+	}{
+		{"as it is, case and punctuation aside", "построена ДИАГРАММА деятельности с дорожками для заказчика", "Построена диаграмма деятельности с дорожками для заказчика", true, false},
+		{"a passage left out with an ellipsis", "Изучить процессы жизненного цикла системы ... получена модель процессов, согласованная со стейкхолдерами", "Изучить процессы жизненного цикла системы … получена модель процессов, согласованная со стейкхолдерами", true, true},
+		{"a passage left out without a mark", "Изучить процессы жизненного цикла системы и построить их модель", "Изучить процессы жизненного цикла системы … и построить их модель.", true, true},
+		{"parts in another order than in the work", "получена модель процессов, согласованная со стейкхолдерами. Изучить процессы жизненного цикла системы", "", false, false},
+		{"a long quote with a word dropped", "Построена диаграмма деятельности с дорожками для заказчика и испытателя", "Построена диаграмма деятельности с дорожками для заказчика … и испытателя.", true, true},
+		{"a long quote with an ending changed", "Построена диаграмма деятельности с дорожками для заказчика, инженера и испытателей", "Построена диаграмма деятельности с дорожками для заказчика, инженера и испытателя.", true, true},
+		{"a short quote with one letter missing", "получена модель процесов", "", false, false},
+		{"a long quote far from the text", "Построена диаграмма классов с атрибутами для каждого модуля системы", "", false, false},
+		{"words of the text from different places", "Изучить процессы заказчика, инженера и испытателя по стандарту ISO", "", false, false},
+		{"a part that is not in the work", "Изучить процессы жизненного цикла системы … и все тесты проходят успешно", "", false, false},
+	} {
+		res, _, _ := Score(crit, []Verdict{{ID: "c1", Status: "met", Evidence: []Evidence{{Source: "report", Quote: tc.quote}}}}, in, 1, 0.5)
+		e := res[0].Evidence[0]
+		if e.Verified != tc.ok || e.Found != tc.found || e.Approximate != tc.approximate || res[0].NoQuote == tc.ok {
+			t.Errorf("%s: %+v", tc.name, e)
+		}
+	}
+
+	code := Work{Code: []work.CodeFile{{Path: "src/Main.cs", Text: "using System;\n\n// prints a greeting\nConsole.WriteLine(\"Hello, world!\");\n"}}}
+	got := verify(Evidence{Source: "code", Quote: `Console.WriteLine("Hello world")`}, "code", code, newLoose(""), newLoose(""))
+	if !got.Verified || got.File != "src/Main.cs" || got.Line != 4 || got.Found != `Console.WriteLine("Hello, world!");` {
+		t.Fatalf("a line of code is found with its file and line: %+v", got)
+	}
+}
+
+func TestClosestPartOfTheText(t *testing.T) {
+	text := newLoose("abcdefghijklmnop")
+	if parts, ok := closest(text, []rune("defgh"), 0); !ok || len(parts) != 1 || parts[0] != (span{3, 8}) {
+		t.Fatalf("as it is: %v %v", parts, ok)
+	}
+
+	for p, ok := range map[string]bool{"defxgh": true, "dfgh": true, "dexgh": true, "dxxgh": false} { // added, missing, changed; two changed
+		if _, got := closest(text, []rune(p), 1); got != ok {
+			t.Errorf("%q within one edit: %v", p, got)
+		}
+	}
+
+	long := newLoose("aaaaaaaaaaqqqqqqqqqqqqqqqqqqqqbbbbbbbbbbzzzzzzzzzzzzzzzzzzzzcccccccccc")
+	if parts, ok := closest(long, []rune("aaaaaaaaaabbbbbbbbbbcccccccccc"), 2*skipEdits); !ok || len(parts) != 3 || parts[0] != (span{0, 10}) || parts[1] != (span{30, 40}) || parts[2] != (span{60, 70}) {
+		t.Fatalf("two passages left out: %v %v", parts, ok)
+	}
+
+	if _, ok := closest(long, []rune("aaaaaaaaaabbbbbbbbbbcccccccccc"), 2*skipEdits-2); ok {
+		t.Fatal("each passage left out costs nearly skipEdits")
+	}
+
+	if _, ok := closest(long, []rune("aaaaaaaaaaxxxxxbbbbbbbbbbcccccccccc"), 2*skipEdits+3); ok {
+		t.Fatal("letters the work does not have are edits, skips or not")
 	}
 }
 

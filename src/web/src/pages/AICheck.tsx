@@ -94,7 +94,8 @@ export function AIDrawer({ id, student, open, onClose, onChanged, courseId = nul
                     <div key={i}>
                       <Tag color={e.verified ? 'green' : 'red'}>{e.verified ? 'found in the work' : 'not found'}</Tag>
                       <Typography.Text type="secondary">{e.source}{e.file ? `: ${e.file}${e.line ? `:${e.line}` : ''}` : ''}</Typography.Text>
-                      <pre style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap', background: '#fafafa', padding: 8, borderRadius: 6, fontSize: 12 }}>{e.quote}</pre>
+                      <pre style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap', background: '#fafafa', padding: 8, borderRadius: 6, fontSize: 12 }}>{e.found || e.quote}</pre>
+                      {e.approximate && <Typography.Text type="secondary" style={{ fontSize: 12 }}>The model quoted it with small differences: {e.quote}</Typography.Text>}
                     </div>))}</Flex>) }}
                 columns={[
                   { title: 'Criterion', width: '38%', render: (_, c) => <>{c.where && <PlaceTag where={c.where} />}{c.text}</> },
@@ -110,7 +111,7 @@ export function AIDrawer({ id, student, open, onClose, onChanged, courseId = nul
                   <Flex key={x.id} vertical gap={4} style={{ marginBottom: 8 }}>
                     <Flex gap={8} align="center">{critIcon[x.status]}<Typography.Text strong>{critText[x.status] ?? x.status}</Typography.Text><PlaceTag where={x.where} />{x.text}</Flex>
                     {x.note && <Typography.Text type="secondary">{x.note}</Typography.Text>}
-                    {x.evidence?.map((e, i) => <Typography.Text key={i} code style={{ whiteSpace: 'pre-wrap' }}>{e.verified ? '✓ ' : '✗ '}{e.file ? `${e.file}${e.line ? `:${e.line}` : ''}: ` : ''}{e.quote}</Typography.Text>)}
+                    {x.evidence?.map((e, i) => <Typography.Text key={i} code style={{ whiteSpace: 'pre-wrap' }}>{e.verified ? '✓ ' : '✗ '}{e.file ? `${e.file}${e.line ? `:${e.line}` : ''}: ` : ''}{e.found || e.quote}</Typography.Text>)}
                   </Flex>))}
                 {r.extras.some(x => x.status === 'met') && <Alert type="warning" showIcon title="The extra task is done: correct the grade of the earlier term in Moodle by hand." />}
               </Card>

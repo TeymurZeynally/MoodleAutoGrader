@@ -106,6 +106,11 @@ func TestTheExportKeepsTheReasonsOfAStudentTogether(t *testing.T) {
 		t.Fatalf("a verdict without a quote counts and asks to look: %+v", d)
 	}
 
+	quoted := assessment.CriterionResult{Status: "met", Points: 5, Awarded: 5, Evidence: []assessment.Evidence{{Quote: "о погоде", Found: "О погоде.", Verified: true}}}
+	if proof(quoted) != "О погоде." {
+		t.Fatalf("the quote is shown as the work has it: %q", proof(quoted))
+	}
+
 	reasons := sheets[1]
 	if len(reasons.rows) != 3 || !reasons.rows[1][0].top || reasons.rows[2][0].top || !slices.Equal(reasons.merges, []string{"A2:A3", "B2:B3"}) {
 		t.Fatalf("a block per student: %+v %v", reasons.rows, reasons.merges)

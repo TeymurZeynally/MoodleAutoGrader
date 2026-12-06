@@ -2,6 +2,34 @@
 
 What changed in each version, and what to do after an update. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While the version starts with 0, a version with fixes only raises the last number; a version with a new feature, a database migration or a step to take after the update raises the middle one.
 
+## [0.4.0] - 2026-12-06
+
+### Added
+
+- **Export selected** on the page of an assignment: with works ticked in the sheet, **Export** puts only those into the workbook.
+- A stop button next to the AI indicator in the header: it stops the AI check in every course you grade and clears their queue, as **Stop** on the page of each assignment does.
+- `EXTRACT_PARALLELISM` in `deploy/.env`: how many works a sync reads at once, from 1 to 64 (8 by default).
+
+### Changed
+
+- A sync starts reading the next work, or downloading the next files, as soon as one is done, instead of waiting for the slowest of each batch of 8.
+- The default prompts. The checklist check copies every quote as one unbroken piece, exactly as the work has it, however long, chooses quotes that show the criterion by themselves, and never quotes its own description of a picture. Reading a page describes a diagram or a table too. A course that changed these prompts keeps its own.
+- The AI check window and the export show a quote as the text of the work it was found as, not as the model copied it.
+
+### Fixed
+
+- The similarity check of an assignment whose works had Excel or PowerPoint files, draw.io diagrams or data files (exported metrics, traces, logs) ran out of memory and failed with `dolos: … EOF` or `connection reset by peer`, and the sync of the course stopped before the AI check. Workbooks and presentations are no longer read as archives, so their XML parts no longer reach the comparison as text, and one inside an archive is no longer flagged as a nested archive. A piece of text repeated more than 30 times in one file (XML of a diagram, rows of data) no longer counts as matching, like template code, and plain text files larger than 64 KB are no longer compared. Dolos may use 3 GB of memory instead of about 2.
+- In a course where many works are alike, the list of similar works made a row of the sheet as tall as the whole list: it now scrolls inside the **Integrity** cell.
+- A sync of a course with many students failed with "context deadline exceeded" while Moodle was sending the enrolled users: a call to Moodle now waits up to 5 minutes instead of 60 seconds.
+- A long quote the model copied with small changes (an ending or a typo changed) or with passages of the work left out, marked with "..." or not, was not found, and the verdict was marked "no quote found". It is now found when it differs from the work by up to 15% of its letters, a passage left out counting as about 8 of them; its parts keep the order of the work, and every letter of the quote must be in the work. On reports checked before, this would have found nearly half of the quotes marked so.
+- A quote in other case than the work, such as a heading in capitals, was not found when it had the Russian letters в, м, н or т.
+- In a course where **A code archive is required** is off, a work without code still needed attention: in **Need attention** of the sheet and of the **Students** tab, in **Select ready**, which then chose no work, and in the export. Only its tag was hidden.
+
+### Upgrade notes
+
+- Works the AI already checked keep their results: **Re-analyze** looks for their quotes the new way.
+- In a course with Excel or PowerPoint files, or whose sync stopped at the similarity check, press **Sync now**: a sync reads every work again and compares them the new way.
+
 ## [0.3.0] - 2026-11-26
 
 ### Added
@@ -59,6 +87,7 @@ The first public version.
 - Grade sheet with points, comments, late penalty, the grade in Moodle and earlier attempts; chosen grades are published to Moodle.
 - Export and import of a course's approved checklists, prompts, models and settings.
 
+[0.4.0]: https://github.com/TeymurZeynally/MoodleAutoGrader/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/TeymurZeynally/MoodleAutoGrader/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/TeymurZeynally/MoodleAutoGrader/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/TeymurZeynally/MoodleAutoGrader/releases/tag/v0.1.0

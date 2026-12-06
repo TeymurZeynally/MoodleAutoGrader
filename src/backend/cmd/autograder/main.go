@@ -373,6 +373,15 @@ func runCoreWorker(ctx context.Context, dsn string) error {
 		slog.Info("code similarity by Dolos", "url", u)
 	}
 
+	if v := env("EXTRACT_PARALLELISM", ""); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 64 {
+			return fmt.Errorf("EXTRACT_PARALLELISM must be a number from 1 to 64, not %q", v)
+		}
+		workflows.ExtractParallelism = n
+	}
+
+	slog.Info("works read at once by a sync", "parallelism", workflows.ExtractParallelism)
 	acts := &workflows.Activities{Syncing: &syncing.Service{Store: s.store, Uploads: s.uploads}, Comparing: compare, Assess: assess}
 	return workflows.RunWorkers(ctx, s.temporal, acts, workflows.CoreQueues)
 }

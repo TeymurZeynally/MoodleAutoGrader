@@ -42,14 +42,10 @@ func VerifyInjection(in Injection, haystack string) Injection {
 //     model's own description of a picture proves anything (a picture can tell the model how to describe it);
 //   - report: the report text and the text read off the pictures (a title page is often a picture).
 //
-// The source the model named is a hint, not a requirement.
-func verify(e Evidence, where string, in Work, report, shots string) (bool, int, string) {
-	q := loose(e.Quote)
-	if len([]rune(q)) < minQuote {
-		return false, 0, e.File
-	}
-
-	in2 := func(hay string) bool { return containsLoose(hay, q) }
+// The source the model named is a hint, not a requirement. A long quote may differ from the text a little or leave
+// passages of it out (see looseText.find); what was found is kept as the text of the work.
+func verify(e Evidence, where string, in Work, report, shots looseText) Evidence {
+	e.Verified, e.Found, e.Approximate = false, "", false
 	if where == "" { // a checklist without places: follow the model's source
 		where = map[string]string{"screenshot": "screenshots"}[e.Source]
 		if where == "" {
@@ -59,21 +55,24 @@ func verify(e Evidence, where string, in Work, report, shots string) (bool, int,
 
 	switch where {
 	case "archive":
-		return in2(loose(strings.Join(in.Files, "\n"))), 0, e.File
+		findIn(&e, newLoose(strings.Join(in.Files, "\n")))
 	case "code":
 		files := append([]work.CodeFile(nil), in.Code...)
 		sort.SliceStable(files, func(i, j int) bool { return sameFile(files[i].Path, e.File) && !sameFile(files[j].Path, e.File) })
 		for _, f := range files {
-			if in2(loose(integrity.StripComments(f.Text))) {
-				return true, lineOf(f.Text, e.Quote), f.Path
+			if findIn(&e, newLoose(integrity.StripComments(f.Text))) {
+				e.File, e.Line = f.Path, lineOf(f.Text, e.Found)
+				return e
 			}
 		}
-		return in2(report), 0, e.File
+		findIn(&e, report)
 	case "screenshots":
-		return in2(shots), 0, e.File
+		findIn(&e, shots)
 	default: // report
-		return in2(report) || in2(shots), 0, e.File
+		findIn(&e, report, shots)
 	}
+
+	return e
 }
 
 // loose keeps only letters and digits, lowercased, with ё as е and look-alike letters of Cyrillic and Greek as Latin, and
@@ -82,26 +81,37 @@ func verify(e Evidence, where string, in Work, report, shots string) (bool, int,
 func loose(s string) string {
 	var b strings.Builder
 	for _, r := range s {
-		r = plainLetter(r)
-		if l, ok := lookalike[r]; ok { // capitals first: Cyrillic Н is Latin H, while its lowercase н is not h
+		if l, ok := looseRune(r); ok {
 			b.WriteRune(l)
-			continue
-		}
-		if r = unicode.ToLower(r); unicode.IsLetter(r) || unicode.IsDigit(r) {
-			if l, ok := lookalike[r]; ok {
-				r = l
-			}
-			b.WriteRune(r)
 		}
 	}
 
 	return b.String()
 }
 
-// lookalike maps Cyrillic and Greek letters to the Latin letters they look like.
+// looseRune is the letter r becomes in loose form; false for what loose form leaves out.
+func looseRune(r rune) (rune, bool) {
+	r = plainLetter(r)
+	if l, ok := lookalike[r]; ok { // capitals first: Cyrillic Н is Latin H, while its lowercase н is not h
+		return l, true
+	}
+
+	if r = unicode.ToLower(r); unicode.IsLetter(r) || unicode.IsDigit(r) {
+		if l, ok := lookalike[r]; ok {
+			r = l
+		}
+		return r, true
+	}
+
+	return 0, false
+}
+
+// lookalike maps Cyrillic and Greek letters to the Latin letters they look like. The lowercase в, м, н and т do not look
+// like b, m, h and t, but go with their capitals: a quote in other case is still the same Russian text.
 var lookalike = map[rune]rune{
 	'А': 'a', 'В': 'b', 'Е': 'e', 'К': 'k', 'М': 'm', 'Н': 'h', 'О': 'o', 'Р': 'p', 'С': 'c', 'Т': 't', 'У': 'y', 'Х': 'x', 'Ѕ': 's', 'І': 'i', 'Ј': 'j',
 	'а': 'a', 'е': 'e', 'ё': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'у': 'y', 'х': 'x', 'к': 'k', 'ѕ': 's', 'і': 'i', 'ј': 'j', 'ԁ': 'd', 'һ': 'h', 'ԛ': 'q', 'ԝ': 'w', 'ӏ': 'l',
+	'в': 'b', 'м': 'm', 'н': 'h', 'т': 't',
 	'Α': 'a', 'Β': 'b', 'Ε': 'e', 'Ζ': 'z', 'Η': 'h', 'Ι': 'i', 'Κ': 'k', 'Μ': 'm', 'Ν': 'n', 'Ο': 'o', 'Ρ': 'p', 'Τ': 't', 'Υ': 'y', 'Χ': 'x',
 	'α': 'a', 'ο': 'o', 'ι': 'i', 'κ': 'k', 'ν': 'v', 'ρ': 'p', 'υ': 'u', 'χ': 'x',
 }

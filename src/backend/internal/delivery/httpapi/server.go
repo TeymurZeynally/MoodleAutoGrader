@@ -92,6 +92,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("PUT /api/courses/{id}/prompts/{key}", s.auth(s.savePrompt))
 	mux.Handle("GET /api/models", s.auth(s.models))
 	mux.Handle("GET /api/ai/status", s.auth(s.aiStatus))
+	mux.Handle("POST /api/ai/stop", s.auth(s.stopAllAssess))
 	web, _ := fs.Sub(webFS, "web")
 	mux.Handle("/", spa(web))
 	return secure(mux)

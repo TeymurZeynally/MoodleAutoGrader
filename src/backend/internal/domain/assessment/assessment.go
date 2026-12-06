@@ -24,13 +24,17 @@ type Criterion struct {
 // Places are the values of Criterion.Where.
 var Places = []string{"report", "screenshots", "code", "archive"}
 
-// Evidence is a quote the model gave for a criterion; Verified means it was found in the work.
+// Evidence is a quote the model gave for a criterion; Verified means it was found in the work. Found is the text of the
+// work the quote was found as: the model may have changed a few letters of a long quote (Approximate) or left passages
+// of the work out, shown as " … ".
 type Evidence struct {
-	Source   string `json:"source"` // code, report, screenshot
-	File     string `json:"file,omitempty"`
-	Quote    string `json:"quote"`
-	Line     int    `json:"line,omitempty"` // 1-based line in the file, when found in code
-	Verified bool   `json:"verified"`
+	Source      string `json:"source"` // code, report, screenshot
+	File        string `json:"file,omitempty"`
+	Quote       string `json:"quote"`
+	Line        int    `json:"line,omitempty"` // 1-based line in the file, when found in code
+	Verified    bool   `json:"verified"`
+	Found       string `json:"found,omitempty"`
+	Approximate bool   `json:"approximate,omitempty"`
 }
 
 type CriterionResult struct {

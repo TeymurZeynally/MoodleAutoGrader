@@ -367,6 +367,22 @@ func TestStopStopsTheRunBeforeClearingTheQueue(t *testing.T) {
 	}
 }
 
+type busyStore struct{ *startStore }
+
+func (busyStore) CheckedAssignments(context.Context) ([]Checked, error) {
+	return []Checked{{AssignmentID: 2, CourseID: 5}, {AssignmentID: 3, CourseID: 6}, {AssignmentID: 4, CourseID: 5}}, nil
+}
+
+// Stopping everything stops only the courses the teacher grades: the queue is shared by every teacher.
+func TestStopAllStopsOnlyTheCoursesOfTheTeacher(t *testing.T) {
+	s, st, r := startService()
+	s.Store = busyStore{st}
+	n, err := s.StopAll(context.Background(), func(course int64) bool { return course == 5 })
+	if err != nil || n != 2 || st.cleared != 2 || !slices.Equal(*r.order, []string{"stop", "clear", "stop", "clear"}) {
+		t.Fatalf("two assignments of course 5: %d %v %v", n, err, *r.order)
+	}
+}
+
 func TestChecklistPageShowsTheProgressOfARunningCheck(t *testing.T) {
 	s, _, r := startService()
 	page, err := s.Checklist(context.Background(), 2)

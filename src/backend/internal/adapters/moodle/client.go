@@ -61,8 +61,11 @@ func stayOnSite(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
+// requestTimeout bounds one call to Moodle: the enrolled users of a large course take Moodle more than a minute to send.
+const requestTimeout = 5 * time.Minute
+
 func NewClient(baseURL, token string, allowed []string, opts ...Option) *Client {
-	c := &Client{baseURL: strings.TrimRight(baseURL, "/"), token: token, allowed: make(map[string]bool, len(allowed)), http: &http.Client{Timeout: 60 * time.Second, CheckRedirect: stayOnSite}}
+	c := &Client{baseURL: strings.TrimRight(baseURL, "/"), token: token, allowed: make(map[string]bool, len(allowed)), http: &http.Client{Timeout: requestTimeout, CheckRedirect: stayOnSite}}
 	for _, f := range allowed {
 		c.allowed[f] = true
 	}

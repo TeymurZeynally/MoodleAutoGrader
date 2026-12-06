@@ -41,6 +41,12 @@ func (s *Server) stopAssess(w http.ResponseWriter, r *http.Request, a authed) {
 	}
 }
 
+// stopAllAssess stops the AI check in every course the teacher may grade and clears those queues; finished results stay.
+func (s *Server) stopAllAssess(w http.ResponseWriter, r *http.Request, a authed) {
+	n, err := s.Assessing.StopAll(r.Context(), func(courseID int64) bool { return s.Access.Course(r.Context(), a.UserID, courseID) == nil })
+	s.respond(w, map[string]int{"stopped": n}, err)
+}
+
 // assessOne re-analyzes one work, on the course's models or on the chosen ones (step -> model); either way the result
 // becomes the current one.
 func (s *Server) assessOne(w http.ResponseWriter, r *http.Request, a authed) {
