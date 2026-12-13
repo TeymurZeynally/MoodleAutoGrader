@@ -2,6 +2,12 @@
 
 What changed in each version, and what to do after an update. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While the version starts with 0, a version with fixes only raises the last number; a version with a new feature, a database migration or a step to take after the update raises the middle one.
 
+## [0.4.1] - 2026-12-13
+
+### Fixed
+
+- A file inside a zip made on Windows, whose name has letters other than Latin, was listed with a garbled name and did not open: "no such file in the archive", and a Word document there was not shown as pages. Windows stores such a name in the code page of its language, and the archive does not say which: it is now guessed from the names of the archive by a charset detector, and when the detector is not sure, the name is read as CP866, the code page of Russian Windows. Every file now opens by the name the list shows, even when the guess is wrong.
+
 ## [0.4.0] - 2026-12-06
 
 ### Added
@@ -87,6 +93,7 @@ The first public version.
 - Grade sheet with points, comments, late penalty, the grade in Moodle and earlier attempts; chosen grades are published to Moodle.
 - Export and import of a course's approved checklists, prompts, models and settings.
 
+[0.4.1]: https://github.com/TeymurZeynally/MoodleAutoGrader/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/TeymurZeynally/MoodleAutoGrader/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/TeymurZeynally/MoodleAutoGrader/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/TeymurZeynally/MoodleAutoGrader/compare/v0.1.0...v0.2.0

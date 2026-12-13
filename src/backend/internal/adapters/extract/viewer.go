@@ -83,6 +83,7 @@ func list(ctx context.Context, name string, data []byte, inner []string, prof Pr
 		return nil, err
 	}
 
+	names := namesOf(ctx, ex, data)
 	var out []Entry
 	err = ex.Extract(ctx, bytes.NewReader(data), func(_ context.Context, f archives.FileInfo) error {
 		if f.IsDir() {
@@ -91,8 +92,9 @@ func list(ctx context.Context, name string, data []byte, inner []string, prof Pr
 		if len(out) >= DefaultLimits.MaxEntries {
 			return errLimit
 		}
-		e := Entry{Path: strings.ReplaceAll(f.NameInArchive, `\`, "/"), Size: f.Size(), Kind: KindByName(f.NameInArchive)}
-		switch clean, ok := safePath(f); {
+		name := names(f.NameInArchive)
+		e := Entry{Path: strings.ReplaceAll(name, `\`, "/"), Size: f.Size(), Kind: KindByName(name)}
+		switch clean, ok := safePath(f, name); {
 		case !ok:
 			e.Kind, e.Note = "other", "unsafe path or link: not opened"
 		default:
@@ -154,10 +156,11 @@ func entry(ctx context.Context, data []byte, want string) ([]byte, error) {
 		return nil, err
 	}
 
+	names := namesOf(ctx, ex, data)
 	var body []byte
 	var openErr error
 	err = ex.Extract(ctx, bytes.NewReader(data), func(_ context.Context, f archives.FileInfo) error {
-		clean, ok := safePath(f)
+		clean, ok := safePath(f, names(f.NameInArchive))
 		if f.IsDir() || !ok || clean != want {
 			return nil
 		}
@@ -201,8 +204,8 @@ func extractor(data []byte) (archives.Extractor, error) {
 	return ex, nil
 }
 
-func safePath(f archives.FileInfo) (string, bool) {
-	raw := strings.ReplaceAll(f.NameInArchive, `\`, "/")
+func safePath(f archives.FileInfo, name string) (string, bool) {
+	raw := strings.ReplaceAll(name, `\`, "/")
 	clean := path.Clean("/" + raw)[1:]
 	ok := f.LinkTarget == "" && f.Mode().Type() == 0 && clean == strings.TrimPrefix(raw, "./") && !strings.HasPrefix(raw, "/")
 	return clean, ok

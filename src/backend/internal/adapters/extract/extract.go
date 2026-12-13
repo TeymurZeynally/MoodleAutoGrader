@@ -196,7 +196,7 @@ func unpackAll(ctx context.Context, j job, send func(unpacked) error) []string {
 	}
 
 	var flags []string
-	skip := NewProfile(nil, j.Skip)
+	skip, names := NewProfile(nil, j.Skip), namesOf(ctx, ex, j.Data)
 	var entries int
 	var total int64
 	err := ex.Extract(ctx, bytes.NewReader(j.Data), func(_ context.Context, f archives.FileInfo) error {
@@ -206,7 +206,7 @@ func unpackAll(ctx context.Context, j job, send func(unpacked) error) []string {
 		if entries++; entries > j.Limits.MaxEntries {
 			return errLimit
 		}
-		clean, safe := safePath(f)
+		clean, safe := safePath(f, names(f.NameInArchive))
 		if !safe {
 			flags = append(flags, work.FlagUnsafePath)
 			return nil

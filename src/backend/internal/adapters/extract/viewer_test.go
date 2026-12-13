@@ -6,12 +6,18 @@ import (
 	"compress/flate"
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"moodle-autograder/internal/domain/work"
+
+	"golang.org/x/text/encoding"
+	"golang.org/x/text/encoding/charmap"
+	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
 func TestViewerListsAndOpensNestedArchives(t *testing.T) {
@@ -100,5 +106,71 @@ func TestOtherTextFilesAreKeptForTheSimilarityCheck(t *testing.T) {
 	slices.Sort(text)
 	if len(s.Code) != 1 || strings.Join(text, ",") != "Dockerfile,api/appsettings.json,docker-compose.yml" {
 		t.Fatalf("code %d, text %v", len(s.Code), text)
+	}
+}
+
+// zipOfRaw is a zip whose names are stored as given, not marked as UTF-8, as Windows writes them.
+func zipOfRaw(t *testing.T, files map[string]string) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	w := zip.NewWriter(&b)
+	for name, body := range files {
+		f, err := w.CreateHeader(&zip.FileHeader{Name: name, NonUTF8: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	return b.Bytes()
+}
+
+// The code page of names Windows did not mark as UTF-8 is guessed from the names of the archive; a guess the detector is
+// not sure of reads them as CP866. Whatever the guess, an entry opens by the name the list gave.
+func TestNamesInACodePageAreReadAndOpen(t *testing.T) {
+	in := func(e encoding.Encoding, names ...string) map[string]string {
+		files := map[string]string{}
+		for _, n := range names {
+			b, err := e.NewEncoder().String(n)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files[b] = n
+		}
+
+		return files
+	}
+	utf8Unmarked := map[string]string{"Отчёт.txt": "Отчёт.txt"} // Info-ZIP on Linux
+	maps.Copy(utf8Unmarked, in(charmap.CodePage866, "Отчет.docx"))
+	for _, c := range []struct {
+		files map[string]string // raw name -> the name it should read as, "" when any
+	}{
+		{in(charmap.CodePage866, "Лабораторная работа 1. Отчет.docx")},
+		{utf8Unmarked}, // one short CP866 name: too little to guess, read as CP866
+		{in(charmap.Windows1251, "Лабораторная работа 3/Отчет по лабораторной.docx", "Лабораторная работа 3/Скриншоты/результат.png")},
+		{in(simplifiedchinese.GBK, "实验报告/第一次作业.docx")},
+		{map[string]string{"\x83\x8c\x83|\x81[\x83g.docx": ""}}, // a short Shift JIS name the detector misses
+	} {
+		data := zipOfRaw(t, c.files)
+		entries, err := List(context.Background(), "lab.zip", data, nil, DefaultProfile)
+		if err != nil || len(entries) != len(c.files) {
+			t.Fatalf("list: %+v %v", entries, err)
+		}
+
+		wants := slices.Collect(maps.Values(c.files))
+		for _, e := range entries {
+			if !utf8.ValidString(e.Path) || !slices.Contains(wants, "") && !slices.Contains(wants, e.Path) {
+				t.Fatalf("read as %q, want one of %q", e.Path, wants)
+			}
+			if _, _, err := Open(context.Background(), "lab.zip", data, []string{e.Path}); err != nil {
+				t.Fatalf("%q does not open: %v", e.Path, err)
+			}
+		}
 	}
 }
